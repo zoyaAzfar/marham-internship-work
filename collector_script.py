@@ -14,10 +14,10 @@ from bs4 import BeautifulSoup
 BASE = "https://www.marham.pk"
 SITEMAP_URL = BASE + "/sitemap_forum.xml"
 USER_AGENT = "StudentResearchBot/1.0 (academic study; contact: zoe.azfar@gmail.com)"
-DELAY_SECONDS = 3.0          # never lower than 3
-PER_SPECIALITY = 230         # ~ 13 specialities x 230 = ~3,000 (agree with supervisor)
-N_SPECIALITIES = 13          # 12-15 allowed
-SEED = 42                    # fixed so your sample is reproducible
+DELAY_SECONDS = 3.0          
+PER_SPECIALITY = 230     
+N_SPECIALITIES = 13        
+SEED = 42                     
 
 SPECIALITY_SEGMENT = 1
 SELECTORS = {
