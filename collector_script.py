@@ -1,6 +1,4 @@
-"""
-Install:  pip install requests beautifulsoup4 lxml
-"""
+
 import argparse, csv, gzip, hashlib, json, random, re, time
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -10,20 +8,20 @@ from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
-# ---------------- settings  ----------------
+# settings
 BASE = "https://www.marham.pk"
 SITEMAP_URL = BASE + "/sitemap_forum.xml"
 USER_AGENT = "StudentResearchBot/1.0 (academic study; contact: zoe.azfar@gmail.com)"
-DELAY_SECONDS = 3.0          
-PER_SPECIALITY = 230     
+DELAY_SECONDS = 1.0         
+PER_SPECIALITY = 230    
 N_SPECIALITIES = 13        
-SEED = 42                     
+SEED = 42                 
 
 SPECIALITY_SEGMENT = 1
 SELECTORS = {
     "title": "h1",
-    "text": "div.question-text",        
-    "date": "time",                    
+    "text": "div.page-title-content div.text-justify",
+    "date": "time",
 }
 
 SPECIALITY_GROUPS = {
@@ -45,7 +43,6 @@ SPECIALITY_GROUPS = {
 SLUG_TO_GROUP = {slug: g for g, slugs in SPECIALITY_GROUPS.items() for slug in slugs}
 
 
-
 DATA, CACHE = Path("data"), Path("cache")
 DATA.mkdir(exist_ok=True); CACHE.mkdir(exist_ok=True)
 session = requests.Session()
@@ -54,7 +51,6 @@ _last_request = 0.0
 
 
 def polite_get(url):
-    """One request at a time, >= DELAY_SECONDS apart."""
     global _last_request
     wait = DELAY_SECONDS - (time.time() - _last_request)
     if wait > 0:
@@ -68,7 +64,6 @@ def polite_get(url):
 
 
 class Robots:
-    """Minimal robots.txt reader that understands * wildcards (longest matching rule wins)."""
     def __init__(self, text):
         self.rules = []
         agents, seen_rule = [], False
@@ -103,7 +98,6 @@ def robots():
 
 
 def read_sitemap(url, out, rp):
-    """Walk a sitemap (or sitemap index, gz allowed) and collect page URLs."""
     if not rp.can_fetch(USER_AGENT, url):
         print("robots.txt disallows:", url); return
     r = polite_get(url)
@@ -133,7 +127,7 @@ def slug_of(url):
 def speciality_of(url):
     return SLUG_TO_GROUP.get(slug_of(url), "other")
 
- 
+
 def cmd_inspect(_):
     urls, rp = all_question_urls()
     print(f"{len(urls)} candidate question URLs. robots.txt crawl-delay:", rp.crawl_delay(USER_AGENT))
@@ -145,7 +139,8 @@ def cmd_inspect(_):
     for k, v in sorted(counts.items(), key=lambda x: -x[1]):
         print(f"  {k:35s} {v}")
     (DATA / "all_urls.txt").write_text("\n".join(urls))
- 
+
+
 def cmd_sample(_):
     urls = (DATA / "all_urls.txt").read_text().split("\n") if (DATA / "all_urls.txt").exists() \
         else all_question_urls()[0]
@@ -167,7 +162,7 @@ def cmd_sample(_):
     print(f"\nSampled {len(rows)} URLs from {len(SPECIALITY_GROUPS)} groups")
     print(f"Estimated fetch time: {len(rows) * DELAY_SECONDS / 3600:.1f} hours")
 
- 
+
 PATTERNS = [
     (r"[\w.+-]+@[\w-]+\.[\w.-]+", "[EMAIL]"),
     (r"https?://\S+|www\.\S+", "[URL]"),
@@ -183,7 +178,6 @@ def deidentify(text):
     for pat, repl in PATTERNS:
         text = re.sub(pat, repl, text)
     return re.sub(r"\s+", " ", text).strip()
-
 
 def parse_question(html):
     soup = BeautifulSoup(html, "lxml")
@@ -206,10 +200,17 @@ def cmd_fetch(args):
         key = hashlib.sha1(url.encode()).hexdigest()[:16]
         cache_file = CACHE / f"{key}.json"
         if cache_file.exists():
-            continue                                   
+            continue                                   # never fetch twice
         if "?" in url or not rp.can_fetch(USER_AGENT, url):
             print("skip:", url); continue
-        title, text, date = parse_question(polite_get(url).text)
+        try:
+            resp = polite_get(url)
+        except requests.exceptions.HTTPError as e:
+            if e.response is not None and e.response.status_code == 404:
+                print("404 not found, skipping:", url)
+                continue
+            raise
+        title, text, date = parse_question(resp.text)
         if not title and not text:
             print("empty parse (check SELECTORS):", url); continue
         rec = {"id": key, "speciality": spec, "date": date,
