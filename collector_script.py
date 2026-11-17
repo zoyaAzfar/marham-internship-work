@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
-# ---------------- settings you will edit ----------------
+# ---------------- settings  ----------------
 BASE = "https://www.marham.pk"
 SITEMAP_URL = BASE + "/sitemap_forum.xml"
 USER_AGENT = "StudentResearchBot/1.0 (academic study; contact: zoe.azfar@gmail.com)"
@@ -19,17 +19,13 @@ PER_SPECIALITY = 230         # ~ 13 specialities x 230 = ~3,000 (agree with supe
 N_SPECIALITIES = 13          # 12-15 allowed
 SEED = 42                    # fixed so your sample is reproducible
 
-# !! Fill these in after `inspect` and after viewing one question page in your browser
-# (right-click > Inspect). Position of the speciality in the URL path, 0 = first segment:
 SPECIALITY_SEGMENT = 1
-# CSS selectors for the question page. Placeholders -- you MUST check them:
 SELECTORS = {
     "title": "h1",
-    "text": "div.question-text",       # <- placeholder, find the real one
-    "date": "time",                    # <- placeholder
+    "text": "div.question-text",        
+    "date": "time",                    
 }
-# Merge near-duplicate URL slugs into analysis groups (slugs come from `inspect`).
-# Anything not listed here is ignored ("other"). Edit freely.
+
 SPECIALITY_GROUPS = {
     "gynecology":        ["gynecologist", "gynecology"],
     "general-medicine":  ["general-physician", "general-practitioner"],
@@ -48,7 +44,7 @@ SPECIALITY_GROUPS = {
 }
 SLUG_TO_GROUP = {slug: g for g, slugs in SPECIALITY_GROUPS.items() for slug in slugs}
 
-# --------------------------------------------------------
+
 
 DATA, CACHE = Path("data"), Path("cache")
 DATA.mkdir(exist_ok=True); CACHE.mkdir(exist_ok=True)
@@ -116,7 +112,7 @@ def read_sitemap(url, out, rp):
     locs = [e.text.strip() for e in root.iter() if e.tag.endswith("loc") and e.text]
     if root.tag.endswith("sitemapindex"):
         for sm in locs:
-            if "forum" in sm:               # skip unrelated sitemaps
+            if "forum" in sm:               
                 read_sitemap(sm, out, rp)
     else:
         out.extend(locs)
@@ -137,8 +133,7 @@ def slug_of(url):
 def speciality_of(url):
     return SLUG_TO_GROUP.get(slug_of(url), "other")
 
-
-# ---------- step 1 ----------
+ 
 def cmd_inspect(_):
     urls, rp = all_question_urls()
     print(f"{len(urls)} candidate question URLs. robots.txt crawl-delay:", rp.crawl_delay(USER_AGENT))
@@ -150,9 +145,7 @@ def cmd_inspect(_):
     for k, v in sorted(counts.items(), key=lambda x: -x[1]):
         print(f"  {k:35s} {v}")
     (DATA / "all_urls.txt").write_text("\n".join(urls))
-
-
-# ---------- step 2 ----------
+ 
 def cmd_sample(_):
     urls = (DATA / "all_urls.txt").read_text().split("\n") if (DATA / "all_urls.txt").exists() \
         else all_question_urls()[0]
@@ -174,8 +167,7 @@ def cmd_sample(_):
     print(f"\nSampled {len(rows)} URLs from {len(SPECIALITY_GROUPS)} groups")
     print(f"Estimated fetch time: {len(rows) * DELAY_SECONDS / 3600:.1f} hours")
 
-
-# ---------- de-identification (runs BEFORE anything is saved) ----------
+ 
 PATTERNS = [
     (r"[\w.+-]+@[\w-]+\.[\w.-]+", "[EMAIL]"),
     (r"https?://\S+|www\.\S+", "[URL]"),
@@ -191,10 +183,8 @@ def deidentify(text):
     for pat, repl in PATTERNS:
         text = re.sub(pat, repl, text)
     return re.sub(r"\s+", " ", text).strip()
-# Regex cannot catch every name. Do the 100-question manual spot check from Week 1.
 
 
-# ---------- step 3 ----------
 def parse_question(html):
     soup = BeautifulSoup(html, "lxml")
     pick = lambda sel: (soup.select_one(sel).get_text(" ", strip=True)
@@ -216,7 +206,7 @@ def cmd_fetch(args):
         key = hashlib.sha1(url.encode()).hexdigest()[:16]
         cache_file = CACHE / f"{key}.json"
         if cache_file.exists():
-            continue                                   # never fetch twice
+            continue                                   
         if "?" in url or not rp.can_fetch(USER_AGENT, url):
             print("skip:", url); continue
         title, text, date = parse_question(polite_get(url).text)
@@ -224,7 +214,6 @@ def cmd_fetch(args):
             print("empty parse (check SELECTORS):", url); continue
         rec = {"id": key, "speciality": spec, "date": date,
                "title": deidentify(title), "text": deidentify(text)}
-        # only the de-identified record is cached; raw HTML (replies, user names) is never stored
         cache_file.write_text(json.dumps(rec, ensure_ascii=False))
         with open(out_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
