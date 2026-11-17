@@ -1,16 +1,4 @@
-"""
-Language tagging for the Marham questions (English / Roman Urdu / Urdu script).
 
-  python tag_language.py tag                 # tag everything -> data/questions_tagged.jsonl
-  python tag_language.py checkset --n 100    # random hand-check file -> data/lang_checkset.csv
-  python tag_language.py checkset --n 30 --urdu   # extra check file of questions containing Urdu script
-  python tag_language.py evaluate            # compare rules with your hand labels
-  python tag_language.py evaluate --second data/lang_checkset_2.csv   # 2nd person agreement
-  python tag_language.py evaluate --file data/lang_checkset_urdu.csv  # check the Urdu-script file
-
-Input: data/questions.jsonl (from marham.py).  No extra pip installs needed.
-Keep data/ out of your public GitHub repo.
-"""
 import argparse, csv, json, random, re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -20,14 +8,11 @@ IN_FILE, OUT_FILE = DATA / "questions.jsonl", DATA / "questions_tagged.jsonl"
 CHECK_FILE = DATA / "lang_checkset.csv"
 LABELS = ["english", "roman_urdu", "urdu_script"]
 
-# ---------------- thresholds (tune after the hand-check) ----------------
-URDU_SCRIPT_MIN = 0.50   # >= 50% of letters in Urdu/Arabic script -> urdu_script
-RU_MIN_SHARE = 0.25      # Latin text: Roman-Urdu words / (Roman-Urdu + English marker words) above this -> roman_urdu
-MIN_MARKERS = 3          # fewer marker words than this = low confidence
-# -------------------------------------------------------------------------
+URDU_SCRIPT_MIN = 0.50   
+RU_MIN_SHARE = 0.25    
+MIN_MARKERS = 3          
 
 # Roman Urdu function words and common health words (unambiguous ones only).
-# Ambiguous words such as "me", "to", "so", "is", "or", "main", "do", "per" are left out on purpose.
 RU = set("""
 hai hain hy hn han haan hun hoon hu tha thi thay thae ho hoga hogi hoge hogaya hogayi hua hui hue hota hoti hote
 raha rahi rahe rha rhi rhe rahay rehta rehti
@@ -69,7 +54,7 @@ treatment suggest advice problem problems doctor symptoms suffering feel feeling
 """.split())
 
 URDU_RANGES = [(0x0600, 0x06FF), (0x0750, 0x077F), (0x08A0, 0x08FF), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF)]
-PLACEHOLDER = re.compile(r"\[[A-Z]+\]")   # [PHONE], [NAME] ... left by de-identification
+PLACEHOLDER = re.compile(r"\[[A-Z]+\]") 
 
 
 def is_urdu_char(ch):
@@ -85,7 +70,7 @@ def tag_text(text):
     info = {"urdu_share": round(urdu / total, 3) if total else 0.0,
             "ru_share": 0.0, "ru_markers": 0, "en_markers": 0}
     if total == 0:
-        return "english", {**info, "low_conf": True}          # numbers / emoji only
+        return "english", {**info, "low_conf": True}           
     if urdu / total >= URDU_SCRIPT_MIN:
         return "urdu_script", {**info, "low_conf": False}
     tokens = re.findall(r"[a-z]+", text.lower())
@@ -95,7 +80,7 @@ def tag_text(text):
     if ru + en == 0:
         return "english", {**info, "low_conf": True}
     ru_share = ru / (ru + en)
-    info["ru_share"] = round(ru_share, 3)       # kept so "how mixed" can be analysed as a number
+    info["ru_share"] = round(ru_share, 3)        
     label = "roman_urdu" if ru_share > RU_MIN_SHARE else "english"
     return label, {**info, "low_conf": (ru + en) < MIN_MARKERS}
 
@@ -125,24 +110,27 @@ def cmd_tag(_):
         n = sum(c.values())
         print(f"  {s:26s}" + "".join(f"{100 * c[k] / n:11.0f}%" for k in LABELS))
 
-
 def cmd_checkset(args):
     rows = read_rows(IN_FILE)
-    out_file = CHECK_FILE
-    if args.urdu:                                  # only questions containing Urdu script
+    out_file = Path(args.out) if args.out else (DATA / "lang_checkset_urdu.csv" if args.urdu else CHECK_FILE)
+    if out_file.exists():
+        raise SystemExit(f"{out_file} already exists (it may hold your labels). Use --out a_new_name.csv")
+    if args.urdu:                                   
         rows = [r for r in rows if tag_text((r["title"] or "") + " . " + (r["text"] or ""))[1]["urdu_share"] > 0]
-        out_file = DATA / "lang_checkset_urdu.csv"
         print(f"{len(rows)} questions contain Urdu script in the whole dataset")
-    rng = random.Random(7)
+    skip = set()
+    for p in (args.exclude or []):                 
+        skip |= {r["id"] for r in read_csv(p)}
+    rows = [r for r in rows if r["id"] not in skip]
+    rng = random.Random(args.seed)
     pick = rng.sample(rows, min(args.n, len(rows)))
     with open(out_file, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["id", "title", "text", "hand_label"])
-        for r in pick:                       # rule label is NOT shown, to avoid biasing you
+        for r in pick:                       
             w.writerow([r["id"], r["title"], r["text"], ""])
-    print(f"Wrote {len(pick)} questions to {out_file}")
+    print(f"Wrote {len(pick)} questions to {out_file} (excluded {len(skip)} already-labelled ids)")
     print("Fill the hand_label column with one of:", ", ".join(LABELS))
-
 
 def kappa(a, b):
     n = len(a)
@@ -159,7 +147,7 @@ def read_csv(path):
 
 
 def cmd_evaluate(args):
-    questions = {r["id"]: r for r in read_rows(IN_FILE)}      # use the ORIGINAL text, not the CSV's
+    questions = {r["id"]: r for r in read_rows(IN_FILE)}      
     rows = [r for r in read_csv(args.file or CHECK_FILE) if (r.get("hand_label") or "").strip()]
     missing = [r["id"] for r in rows if r["id"] not in questions]
     if missing:
@@ -198,6 +186,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("tag").set_defaults(fn=cmd_tag)
-    p = sub.add_parser("checkset"); p.add_argument("--n", type=int, default=100); p.add_argument("--urdu", action="store_true"); p.set_defaults(fn=cmd_checkset)
+    p = sub.add_parser("checkset"); p.add_argument("--n", type=int, default=100); p.add_argument("--urdu", action="store_true")
+    p.add_argument("--seed", type=int, default=7); p.add_argument("--exclude", nargs="*"); p.add_argument("--out"); p.set_defaults(fn=cmd_checkset)
     p = sub.add_parser("evaluate"); p.add_argument("--second"); p.add_argument("--file"); p.set_defaults(fn=cmd_evaluate)
     a = ap.parse_args(); a.fn(a)
