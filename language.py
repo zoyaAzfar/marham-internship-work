@@ -141,7 +141,6 @@ def kappa(a, b):
 
 
 def read_csv(path):
-    """Read a CSV even if Excel/Numbers re-saved it (BOM or non-UTF-8 bytes)."""
     with open(path, encoding="utf-8-sig", errors="replace", newline="") as f:
         return list(csv.DictReader(f))
 
