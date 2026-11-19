@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 BASE = "https://www.marham.pk"
 SITEMAP_URL = BASE + "/sitemap_forum.xml"
 USER_AGENT = "StudentResearchBot/1.0 (academic study; contact: zoe.azfar@gmail.com)"
-DELAY_SECONDS = 1.0         
+DELAY_SECONDS = 3.0         
 PER_SPECIALITY = 230    
 N_SPECIALITIES = 13        
 SEED = 42                 
@@ -170,7 +170,7 @@ PATTERNS = [
     (r"(\+?92|0)[\s-]?\(?\d{2,4}\)?[\s-]?\d{3}[\s-]?\d{3,4}\b", "[PHONE]"),
     (r"\b\d{9,}\b", "[NUMBER]"),
     (r"@\w+", "[HANDLE]"),
-    (r"(?i)\b(my name is|i am|i'm|mera naam|mera nam|meri naam)\s+[A-Z][\w]+(\s+[A-Z][\w]+)?", r"\1 [NAME]"),
+    (r"\b((?i:my name is|my name's|mera naam|mera nam|meri naam))\s+\w+(\s+[A-Z]\w+)?", r"\1 [NAME]"),
 ]
 
 
