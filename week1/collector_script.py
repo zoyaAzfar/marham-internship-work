@@ -8,16 +8,17 @@ from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
-# settings
+
 BASE = "https://www.marham.pk"
 SITEMAP_URL = BASE + "/sitemap_forum.xml"
 USER_AGENT = "StudentResearchBot/1.0 (academic study; contact: zoe.azfar@gmail.com)"
-DELAY_SECONDS = 3.0         
-PER_SPECIALITY = 230    
+DELAY_SECONDS = 3.0           
+PER_SPECIALITY = 230         
 N_SPECIALITIES = 13        
-SEED = 42                 
+SEED = 42                  
 
 SPECIALITY_SEGMENT = 1
+
 SELECTORS = {
     "title": "h1",
     "text": "div.page-title-content div.text-justify",
@@ -42,6 +43,7 @@ SPECIALITY_GROUPS = {
 }
 SLUG_TO_GROUP = {slug: g for g, slugs in SPECIALITY_GROUPS.items() for slug in slugs}
 
+# --------------------------------------------------------
 
 DATA, CACHE = Path("data"), Path("cache")
 DATA.mkdir(exist_ok=True); CACHE.mkdir(exist_ok=True)
@@ -52,13 +54,13 @@ _last_request = 0.0
 
 def polite_get(url):
     global _last_request
-    wait = DELAY_SECONDS - (time.time() - _last_request)
+    wait = max(DELAY_SECONDS, 3.0) - (time.time() - _last_request)
     if wait > 0:
         time.sleep(wait)
     r = session.get(url, timeout=30)
     _last_request = time.time()
     if r.status_code in (403, 429):
-        raise SystemExit(f"Server said {r.status_code} - STOP and tell your supervisor.")
+        raise SystemExit(f"Server said {r.status_code} - STOP.")
     r.raise_for_status()
     return r
 
@@ -98,6 +100,7 @@ def robots():
 
 
 def read_sitemap(url, out, rp):
+    """Walk a sitemap (or sitemap index, gz allowed) and collect page URLs."""
     if not rp.can_fetch(USER_AGENT, url):
         print("robots.txt disallows:", url); return
     r = polite_get(url)
@@ -106,7 +109,7 @@ def read_sitemap(url, out, rp):
     locs = [e.text.strip() for e in root.iter() if e.tag.endswith("loc") and e.text]
     if root.tag.endswith("sitemapindex"):
         for sm in locs:
-            if "forum" in sm:               
+            if "forum" in sm:             
                 read_sitemap(sm, out, rp)
     else:
         out.extend(locs)
@@ -140,7 +143,6 @@ def cmd_inspect(_):
         print(f"  {k:35s} {v}")
     (DATA / "all_urls.txt").write_text("\n".join(urls))
 
-
 def cmd_sample(_):
     urls = (DATA / "all_urls.txt").read_text().split("\n") if (DATA / "all_urls.txt").exists() \
         else all_question_urls()[0]
@@ -160,7 +162,7 @@ def cmd_sample(_):
     with open(DATA / "sample_urls.csv", "w", newline="") as f:
         csv.writer(f).writerows([("speciality", "url")] + rows)
     print(f"\nSampled {len(rows)} URLs from {len(SPECIALITY_GROUPS)} groups")
-    print(f"Estimated fetch time: {len(rows) * DELAY_SECONDS / 3600:.1f} hours")
+    print(f"Estimated fetch time: {len(rows) * max(DELAY_SECONDS, 3.0) / 3600:.1f} hours")
 
 
 PATTERNS = [
@@ -178,7 +180,7 @@ def deidentify(text):
     for pat, repl in PATTERNS:
         text = re.sub(pat, repl, text)
     return re.sub(r"\s+", " ", text).strip()
-
+    
 def parse_question(html):
     soup = BeautifulSoup(html, "lxml")
     pick = lambda sel: (soup.select_one(sel).get_text(" ", strip=True)
@@ -200,7 +202,7 @@ def cmd_fetch(args):
         key = hashlib.sha1(url.encode()).hexdigest()[:16]
         cache_file = CACHE / f"{key}.json"
         if cache_file.exists():
-            continue                                   # never fetch twice
+            continue                                  
         if "?" in url or not rp.can_fetch(USER_AGENT, url):
             print("skip:", url); continue
         try:
@@ -229,3 +231,5 @@ if __name__ == "__main__":
     sub.add_parser("sample").set_defaults(fn=cmd_sample)
     p = sub.add_parser("fetch"); p.add_argument("--approved", action="store_true"); p.set_defaults(fn=cmd_fetch)
     a = ap.parse_args(); a.fn(a)
+
+    #python tag_language.py tag,
