@@ -1,0 +1,59 @@
+﻿method,topic,size,theme,words,npmi
+BERTopic,0,252,Heart and chest,"chest, heart, rate, breathing, beat, arm, fast, attack",-0.2621657140963602
+BERTopic,1,222,Eye,"eye, laser, weak, drops, nazar, red, ago, yh",-0.29931615361177527
+BERTopic,2,184,Dental and mouth,"tooth, bleeding, yellow, jaw, upper, black, cost, pain",-0.36760362763112875
+BERTopic,3,160,Skin and hair,"skin, dark, marks, face, spots, cream, forehead, itching",-0.144187893170338
+BERTopic,4,155,Digestive and anorectal,"abdomen, stomach, pain, gas, abdominal, ibs, lower, problems, vomiting",-0.43030203695025415
+BERTopic,5,147,Mental health and neurological,"depression, anxiety, stress, disorder, life, things, brother, expert",-0.2198085846558603
+BERTopic,6,128,"Diabetes, endocrine and nutrition","sugar, diabetes, diabetic, height, fasting, weight, increase, lab",-0.3846252206386317
+BERTopic,7,222,Unclassified (Roman Urdu filler),"mara, jaty, rahy, pa, water, food, band, bs",-0.8192864850179244
+BERTopic,8,106,"Limbs, pain and circulation","foot, feet, burning, legs, leg, wound, hand, cold",-0.0784701282144648
+BERTopic,9,119,Unclassified (Roman Urdu filler),"breath, band, paon, tube, km, black, conceive, face",-0.6327664106205596
+BERTopic,10,134,Reproductive and sexual health,"pregnancy, period, delivery, ejaculation, weeks, trying, pains, cycle",-0.4841770583899394
+BERTopic,11,92,ENT and respiratory infection,"ear, neck, lump, blocked, swollen, bone, hard, pain, right",-0.08452884844586131
+BERTopic,12,107,"Generic (specialist, tests, other)","general, ent, surgeon, hernia, consult, lahore, effects, karachi",-0.29174152779064644
+BERTopic,13,94,Mental health and neurological,"headache, sleep, brain, arms, disorder, sleeping, short, hands",-0.6643739737706428
+BERTopic,14,68,"Diabetes, endocrine and nutrition","thyroid, profile, tsh, level, tests, girl, hormonal, line",-0.25779524442881646
+BERTopic,15,64,Skin and hair,"hair, fall, growth, facial, removal, ball, remove, including",-0.25646907017928516
+BERTopic,16,64,"Generic (specialist, tests, other)","check, ultrasound, cbc, analysis, scan, understand, minor, diagnosis",-0.6050252919041333
+BERTopic,17,63,ENT and respiratory infection,"fever, flu, cough, mucus, antibiotics, throat, sore, cold",0.10050381222918703
+BERTopic,18,52,ENT and respiratory infection,"nose, allergy, smell, blockage, blocked, mucus, covid, inside",-0.45356834588301487
+BERTopic,19,70,Reproductive and sexual health,"count, penis, marriage, size, semen, analysis, cysts, regarding",-0.6111159877772797
+BERTopic,20,63,Reproductive and sexual health,"sex, erection, marriage, discharge, regular, married, night, fall, penis",-0.08929487091033618
+BERTopic,21,45,Urology and kidney,"stone, liver, kidney, removed, size, removal, stuck, ultrasound",-0.1447741464548574
+BERTopic,22,57,Urology and kidney,"urine, acidity, erectile, semen, gerd, drop, pus, dysfunction",-0.5866342833054905
+BERTopic,23,47,"Diabetes, endocrine and nutrition","vitamin, calcium, pcos, effect, antidepressants, pylori, effects, injection",-0.7487166435028352
+BERTopic,24,49,Urology and kidney,"varicocele, weakness, washroom, close, scrotum, pylori, analysis, come",-0.8477308034591371
+BERTopic,25,48,Digestive and anorectal,"piles, injury, bleeding, anus, semen, washroom, hb, near",-0.6474904042441743
+BERTopic,26,48,"Generic (specialist, tests, other)","covid, disease, infection, chronic, stage, inflammation, sure, night, fall",-0.740792364089712
+BERTopic,27,41,Dental and mouth,"mouth, jaw, sore, smell, excess, dryness, throat, pain, properly",-0.3013671900619583
+BERTopic,28,61,Digestive and anorectal,"stool, wound, belly, hernia, anus, center, scrotum, movement",-0.6541368808541467
+k-means,0,10,,"heartbeat, issues, irregular, high, hearing, increasing, hand, skin, shortness, hands",-0.4955809014494073
+k-means,1,22,,"sugar, low, insulin, bp, fasting, blood, heart, high, thyroid, cholesterol",-0.06820558592980454
+k-means,2,20,,"bleeding, gums, gum, tooth, swelling, anus, month, stool, piles, fissure",-0.18571652357393958
+k-means,3,31,,"high, bp, level, fsh, fasting, pcos, issue, pressure, heart, blood",-0.19929236429263583
+k-means,4,74,,"anxiety, depression, stress, disorder, panic, issue, years, ocd, feeling, attacks",-0.07786651801651295
+k-means,5,19,,"diabetes, hypertension, pregnancy, cholesterol, eye, weaknesses, issue, vomiting, type, weight",-0.4811150756025865
+k-means,6,37,,"mouth, pain, smell, oral, jaw, ulcer, sore, coming, ear, white",-0.3685387015528
+k-means,7,185,,"pain, chest, body, left, lower, right, arm, burning, swelling, extreme",-0.13007796593988546
+k-means,8,23,,"disease, skin, foot, heart, eye, sure, reflux, sinus, disorder, treatment",-0.4873077495685131
+k-means,9,32,,"medicine, fever, reply, test, self, aor, confusion, ocd, injury, opinion",-0.566681255736611
+k-means,10,85,,"tooth, wisdom, braces, yellow, best, dentist, gums, cavity, molar, bad",-0.3855121617306143
+k-means,11,68,,"pregnancy, weeks, period, use, early, bleeding, acid, week, discharge, pain",-0.1440462084742909
+k-means,12,42,,"throat, sore, infection, cough, nose, pain, fever, allergy, ear, voice",0.0034103102898957165
+k-means,13,48,,"issue, erection, timing, sex, thyroid, pain, low, facing, gas, bp",-0.30232501087917896
+k-means,14,73,,"report, reports, check, test, ecg, analysis, cbc, semen, normal, blood",-0.04823179868398692
+k-means,15,1017,,"skin, blood, infection, face, body, treatment, acne, penis, diabetic, head",-0.34212668664306745
+k-means,16,24,,"tooth, pain, wisdom, gum, dental, root, canal, cold, severe, pregnancy",-0.12099265813415236
+k-means,17,399,,"years, days, medicine, child, months, pain, test, day, feel, normal",0.10760867296402726
+k-means,18,158,,"eye, right, pain, redness, vision, left, sight, specialists, red, child",-0.25487434556670335
+k-means,19,26,,"weakness, general, feel, eye, pain, muja, lagna, masturbation, muscle, timing",-0.49548394050055516
+k-means,20,81,,"stomach, pain, problems, issue, constipation, related, bloating, food, blood, acidity",-0.18542343272952586
+k-means,21,62,,"surgery, eye, laser, hernia, cataract, anal, cost, abdominal, wound, heart",-0.5032295727957778
+k-means,22,18,,"general, surgeons, surgery, cyst, ent, physicians, surgeon, scrotum, breast, required",-0.2928315234102207
+k-means,23,147,,"nose, problems, skin, sex, timing, day, sperm, band, tablet, constipation",-0.5322882392073359
+k-means,24,113,,"heart, beat, fast, rate, issue, pain, ecg, chest, breath, attack",-0.002742448009872415
+k-means,25,13,,"black, spots, feet, cream, tooth, body, concern, face, spot, vision",-0.41836375882402055
+k-means,26,78,,"ear, pain, ent, physicians, left, right, wax, jaw, hearing, blocked",-0.1670267398794847
+k-means,27,41,,"period, day, flow, days, delivery, month, months, pain, delay, heavy",-0.04747691260507692
+k-means,28,38,,"hair, fall, growth, beard, loss, hairfall, hairs, head, skin, white",-0.131576202155132

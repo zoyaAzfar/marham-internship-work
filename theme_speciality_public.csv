@@ -1,0 +1,98 @@
+theme,speciality,n
+Dental and mouth,dentistry,195
+Dental and mouth,ent,11
+Dental and mouth,gastroenterology,6
+Dental and mouth,general-medicine,5
+"Diabetes, endocrine and nutrition",andrology,5
+"Diabetes, endocrine and nutrition",cardiology,9
+"Diabetes, endocrine and nutrition",dermatology,5
+"Diabetes, endocrine and nutrition",endocrinology-diabetes,129
+"Diabetes, endocrine and nutrition",ent,8
+"Diabetes, endocrine and nutrition",gastroenterology,13
+"Diabetes, endocrine and nutrition",general-medicine,23
+"Diabetes, endocrine and nutrition",general-surgery,10
+"Diabetes, endocrine and nutrition",gynecology,10
+"Diabetes, endocrine and nutrition",internal-medicine,24
+"Diabetes, endocrine and nutrition",mental-health,7
+Digestive and anorectal,andrology,6
+Digestive and anorectal,cardiology,5
+Digestive and anorectal,endocrinology-diabetes,7
+Digestive and anorectal,gastroenterology,114
+Digestive and anorectal,general-medicine,23
+Digestive and anorectal,general-surgery,60
+Digestive and anorectal,gynecology,18
+Digestive and anorectal,internal-medicine,28
+ENT and respiratory infection,dermatology,7
+ENT and respiratory infection,ent,119
+ENT and respiratory infection,general-medicine,27
+ENT and respiratory infection,general-surgery,11
+ENT and respiratory infection,internal-medicine,23
+Eye,dermatology,5
+Eye,ent,7
+Eye,eye,201
+"Generic (specialist, tests, other)",andrology,16
+"Generic (specialist, tests, other)",cardiology,21
+"Generic (specialist, tests, other)",dermatology,10
+"Generic (specialist, tests, other)",endocrinology-diabetes,15
+"Generic (specialist, tests, other)",ent,19
+"Generic (specialist, tests, other)",gastroenterology,8
+"Generic (specialist, tests, other)",general-medicine,31
+"Generic (specialist, tests, other)",general-surgery,43
+"Generic (specialist, tests, other)",gynecology,25
+"Generic (specialist, tests, other)",internal-medicine,17
+"Generic (specialist, tests, other)",mental-health,9
+Heart and chest,andrology,5
+Heart and chest,cardiology,160
+Heart and chest,endocrinology-diabetes,8
+Heart and chest,gastroenterology,9
+Heart and chest,general-medicine,21
+Heart and chest,general-surgery,6
+Heart and chest,gynecology,9
+Heart and chest,internal-medicine,27
+"Limbs, pain and circulation",dermatology,23
+"Limbs, pain and circulation",endocrinology-diabetes,12
+"Limbs, pain and circulation",general-medicine,13
+"Limbs, pain and circulation",general-surgery,18
+"Limbs, pain and circulation",internal-medicine,27
+Mental health and neurological,andrology,6
+Mental health and neurological,cardiology,5
+Mental health and neurological,endocrinology-diabetes,5
+Mental health and neurological,ent,5
+Mental health and neurological,general-medicine,20
+Mental health and neurological,internal-medicine,32
+Mental health and neurological,mental-health,152
+Reproductive and sexual health,andrology,110
+Reproductive and sexual health,endocrinology-diabetes,6
+Reproductive and sexual health,general-surgery,6
+Reproductive and sexual health,gynecology,117
+Reproductive and sexual health,mental-health,14
+Skin and hair,andrology,12
+Skin and hair,dermatology,148
+Skin and hair,endocrinology-diabetes,17
+Skin and hair,general-medicine,9
+Skin and hair,general-surgery,14
+Skin and hair,gynecology,9
+Skin and hair,internal-medicine,5
+Unassigned (outlier),andrology,5
+Unclassified (Roman Urdu filler),andrology,32
+Unclassified (Roman Urdu filler),cardiology,20
+Unclassified (Roman Urdu filler),dentistry,14
+Unclassified (Roman Urdu filler),dermatology,20
+Unclassified (Roman Urdu filler),endocrinology-diabetes,17
+Unclassified (Roman Urdu filler),ent,51
+Unclassified (Roman Urdu filler),eye,17
+Unclassified (Roman Urdu filler),gastroenterology,43
+Unclassified (Roman Urdu filler),general-medicine,37
+Unclassified (Roman Urdu filler),general-surgery,25
+Unclassified (Roman Urdu filler),gynecology,18
+Unclassified (Roman Urdu filler),internal-medicine,27
+Unclassified (Roman Urdu filler),mental-health,20
+Urology and kidney,andrology,26
+Urology and kidney,dermatology,6
+Urology and kidney,endocrinology-diabetes,10
+Urology and kidney,gastroenterology,20
+Urology and kidney,general-medicine,10
+Urology and kidney,general-surgery,29
+Urology and kidney,gynecology,13
+Urology and kidney,internal-medicine,12
+Urology and kidney,mental-health,13

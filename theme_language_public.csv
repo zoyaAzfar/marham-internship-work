@@ -1,0 +1,42 @@
+theme,lang,n
+Dental and mouth,english,156
+Dental and mouth,mixed,33
+Dental and mouth,roman_urdu,35
+"Diabetes, endocrine and nutrition",english,182
+"Diabetes, endocrine and nutrition",mixed,29
+"Diabetes, endocrine and nutrition",roman_urdu,31
+Digestive and anorectal,english,185
+Digestive and anorectal,mixed,32
+Digestive and anorectal,roman_urdu,41
+Digestive and anorectal,urdu_script,6
+ENT and respiratory infection,english,156
+ENT and respiratory infection,mixed,26
+ENT and respiratory infection,roman_urdu,22
+Eye,english,162
+Eye,mixed,26
+Eye,roman_urdu,32
+"Generic (specialist, tests, other)",english,169
+"Generic (specialist, tests, other)",mixed,17
+"Generic (specialist, tests, other)",roman_urdu,32
+Heart and chest,english,181
+Heart and chest,mixed,27
+Heart and chest,roman_urdu,43
+"Limbs, pain and circulation",english,73
+"Limbs, pain and circulation",mixed,21
+"Limbs, pain and circulation",roman_urdu,10
+Mental health and neurological,english,180
+Mental health and neurological,mixed,15
+Mental health and neurological,roman_urdu,46
+Reproductive and sexual health,english,164
+Reproductive and sexual health,mixed,55
+Reproductive and sexual health,roman_urdu,48
+Skin and hair,english,167
+Skin and hair,mixed,32
+Skin and hair,roman_urdu,24
+Unassigned (outlier),english,19
+Unclassified (Roman Urdu filler),english,17
+Unclassified (Roman Urdu filler),mixed,101
+Unclassified (Roman Urdu filler),roman_urdu,223
+Urology and kidney,english,100
+Urology and kidney,mixed,17
+Urology and kidney,roman_urdu,34
