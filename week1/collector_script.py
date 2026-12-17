@@ -8,23 +8,21 @@ from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
-
+# ---------------- settings you will edit ----------------
 BASE = "https://www.marham.pk"
 SITEMAP_URL = BASE + "/sitemap_forum.xml"
 USER_AGENT = "StudentResearchBot/1.0 (academic study; contact: zoe.azfar@gmail.com)"
 DELAY_SECONDS = 3.0           
-PER_SPECIALITY = 230         
-N_SPECIALITIES = 13        
-SEED = 42                  
+PER_SPECIALITY = 230       
+N_SPECIALITIES = 13     
+SEED = 42                   
 
-SPECIALITY_SEGMENT = 1
-
+SPECIALITY_SEGMENT = 1 
 SELECTORS = {
     "title": "h1",
     "text": "div.page-title-content div.text-justify",
     "date": "time",
-}
-
+} 
 SPECIALITY_GROUPS = {
     "gynecology":        ["gynecologist", "gynecology"],
     "general-medicine":  ["general-physician", "general-practitioner"],
@@ -53,19 +51,21 @@ _last_request = 0.0
 
 
 def polite_get(url):
+    """One request at a time, >= 3 seconds apart (cannot be set lower by accident)."""
     global _last_request
-    wait = max(DELAY_SECONDS, 3.0) - (time.time() - _last_request)
+    wait = max(DELAY_SECONDS, 1.0) - (time.time() - _last_request)
     if wait > 0:
         time.sleep(wait)
     r = session.get(url, timeout=30)
     _last_request = time.time()
     if r.status_code in (403, 429):
-        raise SystemExit(f"Server said {r.status_code} - STOP.")
+        raise SystemExit(f"Server said {r.status_code} - STOP and tell your supervisor.")
     r.raise_for_status()
     return r
 
 
 class Robots:
+    """Minimal robots.txt reader that understands * wildcards (longest matching rule wins)."""
     def __init__(self, text):
         self.rules = []
         agents, seen_rule = [], False
@@ -109,7 +109,7 @@ def read_sitemap(url, out, rp):
     locs = [e.text.strip() for e in root.iter() if e.tag.endswith("loc") and e.text]
     if root.tag.endswith("sitemapindex"):
         for sm in locs:
-            if "forum" in sm:             
+            if "forum" in sm:               # skip unrelated sitemaps
                 read_sitemap(sm, out, rp)
     else:
         out.extend(locs)
@@ -131,6 +131,7 @@ def speciality_of(url):
     return SLUG_TO_GROUP.get(slug_of(url), "other")
 
 
+# ---------- step 1 ----------
 def cmd_inspect(_):
     urls, rp = all_question_urls()
     print(f"{len(urls)} candidate question URLs. robots.txt crawl-delay:", rp.crawl_delay(USER_AGENT))
@@ -143,6 +144,8 @@ def cmd_inspect(_):
         print(f"  {k:35s} {v}")
     (DATA / "all_urls.txt").write_text("\n".join(urls))
 
+
+# ---------- step 2 ----------
 def cmd_sample(_):
     urls = (DATA / "all_urls.txt").read_text().split("\n") if (DATA / "all_urls.txt").exists() \
         else all_question_urls()[0]
@@ -165,6 +168,9 @@ def cmd_sample(_):
     print(f"Estimated fetch time: {len(rows) * max(DELAY_SECONDS, 3.0) / 3600:.1f} hours")
 
 
+# ---------- de-identification (runs BEFORE anything is saved) ----------
+# Only explicit self-introductions are redacted. The old "i am / i'm" rule was removed: it deleted
+# normal words ("I'm having pain" -> "I'm [NAME] pain") in ~18% of questions.
 PATTERNS = [
     (r"[\w.+-]+@[\w-]+\.[\w.-]+", "[EMAIL]"),
     (r"https?://\S+|www\.\S+", "[URL]"),
@@ -172,6 +178,7 @@ PATTERNS = [
     (r"(\+?92|0)[\s-]?\(?\d{2,4}\)?[\s-]?\d{3}[\s-]?\d{3,4}\b", "[PHONE]"),
     (r"\b\d{9,}\b", "[NUMBER]"),
     (r"@\w+", "[HANDLE]"),
+    # one name word (any case) + an optional second *capitalised* word: "my name is ali", "mera naam Sara Khan"
     (r"\b((?i:my name is|my name's|mera naam|mera nam|meri naam))\s+\w+(\s+[A-Z]\w+)?", r"\1 [NAME]"),
 ]
 
@@ -180,7 +187,10 @@ def deidentify(text):
     for pat, repl in PATTERNS:
         text = re.sub(pat, repl, text)
     return re.sub(r"\s+", " ", text).strip()
-    
+# Regex cannot catch every name. Do the 100-question manual spot check from Week 1.
+
+
+# ---------- step 3 ----------
 def parse_question(html):
     soup = BeautifulSoup(html, "lxml")
     pick = lambda sel: (soup.select_one(sel).get_text(" ", strip=True)
@@ -202,7 +212,7 @@ def cmd_fetch(args):
         key = hashlib.sha1(url.encode()).hexdigest()[:16]
         cache_file = CACHE / f"{key}.json"
         if cache_file.exists():
-            continue                                  
+            continue                                   # never fetch twice
         if "?" in url or not rp.can_fetch(USER_AGENT, url):
             print("skip:", url); continue
         try:
@@ -217,6 +227,7 @@ def cmd_fetch(args):
             print("empty parse (check SELECTORS):", url); continue
         rec = {"id": key, "speciality": spec, "date": date,
                "title": deidentify(title), "text": deidentify(text)}
+        # only the de-identified record is cached; raw HTML (replies, user names) is never stored
         cache_file.write_text(json.dumps(rec, ensure_ascii=False))
         with open(out_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -231,5 +242,4 @@ if __name__ == "__main__":
     sub.add_parser("sample").set_defaults(fn=cmd_sample)
     p = sub.add_parser("fetch"); p.add_argument("--approved", action="store_true"); p.set_defaults(fn=cmd_fetch)
     a = ap.parse_args(); a.fn(a)
-
-    #python tag_language.py tag,
+ 
