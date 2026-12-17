@@ -4,14 +4,13 @@ from pathlib import Path
 import requests
 import pandas as pd
 
-KEY = "XXXXXX" # My API key is blotted out for privacy reasons. 
+KEY = "XXXXX" #   api key  
 CACHE = Path("yt_cache")
 CACHE.mkdir(exist_ok=True)
 
 STRONG_VIEWS = 10_000     
-RECENT_YEARS = 3          
-TOP_N = 50              
-
+RECENT_YEARS = 3           
+TOP_N = 50                
 TOPICS = {
     "Heart and chest": {
         "n": 252,
@@ -265,8 +264,7 @@ for topic, cfg in TOPICS.items():
     })
 
 res = pd.DataFrame(out)
-
-
+# Gap score: many patient questions but few strong videos = big gap
 res["gap_score"] = (res["n_questions"] / (1 + res["strong_total"])).round(1)
 res = res.sort_values("gap_score", ascending=False).reset_index(drop=True)
 res.index += 1
