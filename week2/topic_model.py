@@ -1,3 +1,4 @@
+
 import argparse, csv, hashlib, json, re
 from collections import Counter
 from pathlib import Path
@@ -9,12 +10,10 @@ DATA, RESULTS = Path("data"), Path("results")
 DATA.mkdir(exist_ok=True); RESULTS.mkdir(exist_ok=True)
 IN_FILE = DATA / "questions_tagged.jsonl"
 SEED = 42
-MIN_CELL = 5         
+MIN_CELL = 5           
 TITLE_MIN_LEN = 20   
-
-TITLE_PREFIX = re.compile(r"^\s*talk to .{2,60}? on\s+", re.I)
-
-
+ TITLE_PREFIX = re.compile(r"^\s*talk to .{2,60}? on\s+", re.I)
+  
 NORM_GROUPS = {
     "nahi": "nahin nhi nai nahe nahee ni nh",
     "bohat": "bohot bahut bht bhut bahot bohut boht bhot",
@@ -54,7 +53,10 @@ NORM_GROUPS = {
 }
 NORM = {v: k for k, vs in NORM_GROUPS.items() for v in vs.split()}
 
-
+# ------------------------------------------------------------------ Roman Urdu -> English
+# Keys are canonical forms (after NORM). EXTEND THIS from `vocab --top 400` output:
+# any frequent Roman Urdu content word still showing up there should get an entry here.
+# English -> English entries at the bottom merge synonyms/plurals into one form.
 RU_EN = {
     # degree / negation
     "bohat": "very", "zyada": "too much", "nahi": "not", "kam": "less",
@@ -84,7 +86,7 @@ RU_EN = {
     "medicines": "medicine", "medication": "medicine", "baby": "child", "kids": "child",
     "children": "child", "kid": "child", "tablets": "tablet",
 }
-
+# Pure filler: removed from the text the embedding model sees. None of these are English words.
 RU_DROP = set("""hai hain ho hoga hogi hua hui hue tha thi thay raha rahi rahe rha rhi rhe
 ka ki ke ko se sy say mein mai ne ya hi aur lekin magar phir fir yeh ye woh wo isko usko iska uska
 tou toh bhi bhe kya kia kiya koi kuch kch abhi jab tak mera meri mere hum aap ap apka apki apke
@@ -97,7 +99,9 @@ kru karu kro karo kijiye karen kay kai sab mare hogya hogaya hogayi hogai
 alikum assalam assalamualaikum salam walikum aoa slam men
 gy di apna apni apne krwana krwani karwana karwani krna krni dena deni lena leni ho gy""".split())
 
-
+# Template / boilerplate tokens seen in `vocab` ("post" 973x, "comment" 954x, "questions asked", "attached").
+# Removed from the text the embedding model sees AND from topic labels. CHECK in topic_examples_PRIVATE.csv
+# that "post" is really boilerplate and not "post surgery" in a meaningful share of questions.
 EN_DROP = {"post", "comment", "asked", "questions", "attached"}
 
 URDU_FIX = str.maketrans({"ي": "ی", "ك": "ک", "ە": "ہ", "ۃ": "ہ", "ہ": "ہ", "ۂ": "ہ"})
@@ -107,6 +111,7 @@ TOKEN = re.compile(r"[a-z\u0600-\u06FF]{2,}")
 LATIN_WORD = re.compile(r"[A-Za-z]+")
 STRETCH = re.compile(r"(.)\1{2,}")
 
+# Function words + chit-chat only. Do NOT put topical words (dard, pain, bukhar) here.
 _RU_STOP = """
 hai hain ho hoga hogi hoge hogaya hogayi hua hui hue tha thi thay raha rahi rahe rha rhi rhe
 ka ki ke ko se sy say mein mai main me aur or ya ne hi lekin magar phir fir yeh ye yah woh wo is us isko usko iska uska
@@ -137,19 +142,23 @@ def build_stop():
 
 
 def clean_raw(text):
+    """Drop de-identification placeholders, collapse whitespace."""
     return re.sub(r"\s+", " ", PLACEHOLDER.sub(" ", text or "")).strip()
 
 
 def translate(text):
+    """Word-level Roman Urdu -> English for the embedding model.
+    Unify spelling variants, replace known content words (RU_EN), delete filler (RU_DROP).
+    Everything else (English words, Urdu script, unknown words) is left untouched."""
     def sub(m):
         w = m.group(0)
-        low = STRETCH.sub(r"\1", w.lower())     
+        low = STRETCH.sub(r"\1", w.lower())        # "bohooot" -> "bohot"
         k = NORM.get(low, low)
         if k in RU_EN:
             return RU_EN[k]
         if k in RU_DROP or k in EN_DROP or low in RU_DROP:
             return ""
-        return k if k != w.lower() else w         
+        return k if k != w.lower() else w          # unified spelling variants (problm -> problem)
     return re.sub(r"\s+", " ", LATIN_WORD.sub(sub, text or "")).strip()
 
 
@@ -159,13 +168,17 @@ def normalise(text, concepts=False):
     text = URDU_DIACRITICS.sub("", text).translate(URDU_FIX)
     out = []
     for t in TOKEN.findall(text):
-        t = STRETCH.sub(r"\1", t)                      
+        t = STRETCH.sub(r"\1", t)                      # "bohooot" -> "bohot"
         t = NORM.get(t, t)
         out.append(t)
     return " ".join(out)
 
 
+# ------------------------------------------------------------------ data
 def build_raw(title, text, title_min_len, body_words=0):
+    """Default: long title = the question itself (body is usually filler like 'answer this') -> title only.
+    Short title -> title + body.
+    body_words > 0: always title + the first `body_words` words of the body."""
     title, text = TITLE_PREFIX.sub("", clean_raw(title)), clean_raw(text)
     if body_words > 0:
         return clean_raw(f"{title} . {' '.join(text.split()[:body_words])}")
@@ -175,6 +188,9 @@ def build_raw(title, text, title_min_len, body_words=0):
 
 
 def load(title_min_len=TITLE_MIN_LEN, translate_on=False, body_words=0):
+    """df["raw"] = original text (for hand-coding / examples); df["emb_text"] = text the models see
+    (translated if translate_on, else identical to raw). Filtering uses raw only, so ids are the same
+    whether or not translation is on."""
     df = pd.read_json(IN_FILE, lines=True)
     df["raw"] = [build_raw(t, x, title_min_len, body_words)
                  for t, x in zip(df["title"].fillna(""), df["text"].fillna(""))]
@@ -193,6 +209,9 @@ def load(title_min_len=TITLE_MIN_LEN, translate_on=False, body_words=0):
 def get_embeddings(df, model_name, prefix):
     from sentence_transformers import SentenceTransformer
     slug = re.sub(r"\W+", "_", model_name)
+    # cache key depends on ids AND the text actually embedded (+ prefix), so changing --title-min-len,
+    # --body-words, the cleaning, or the translation dictionary gives a NEW cache file. Each text version
+    # keeps its own file, so flipping between versions for a comparison does not re-embed every time.
     key = hashlib.md5((prefix + "\n" + "\n".join(df["id"].astype(str) + "|" + df["emb_text"])).encode("utf-8")).hexdigest()
     f_emb = DATA / f"emb_{slug}_{key[:10]}.npy"
     model = SentenceTransformer(model_name)
@@ -203,6 +222,8 @@ def get_embeddings(df, model_name, prefix):
     np.save(f_emb, emb)
     return emb, model
 
+
+# ------------------------------------------------------------------ commands
 def cmd_vocab(a):
     df = load(a.title_min_len, not a.no_translate, a.body_words)
     stop = set(build_stop())
@@ -255,7 +276,8 @@ def cmd_run(a):
                          representation_model=rep)
         print(f"After outlier reduction: {sum(t == -1 for t in topics)} still unassigned")
     df["topic_raw"], df["topic"] = topics_raw, topics
-    
+
+    # ---- baseline: TF-IDF (words + char n-grams) -> k-means, same k as BERTopic
     k = len([t for t in set(topics) if t != -1])
     w_vec = TfidfVectorizer(token_pattern=r"[a-z\u0600-\u06FF]{2,}", stop_words=build_stop(),
                             ngram_range=(1, 2), min_df=5, max_df=0.5, sublinear_tf=True)
@@ -271,7 +293,8 @@ def cmd_run(a):
     mask = df["topic"] != -1
     print(f"\nAgreement BERTopic vs k-means: NMI {normalized_mutual_info_score(df.loc[mask, 'topic'], df.loc[mask, 'kmeans']):.3f}  "
           f"ARI {adjusted_rand_score(df.loc[mask, 'topic'], df.loc[mask, 'kmeans']):.3f}")
-    
+
+    # ---- topic table (+ language mix: warns if topics split by language instead of meaning)
     info = tm.get_topic_info()
     langs = pd.crosstab(df["topic"], df["lang"], normalize="index").round(2)
     reassigned = ((df["topic_raw"] == -1) & (df["topic"] != -1)).groupby(df["topic"]).mean().round(2)
@@ -299,6 +322,7 @@ def cmd_run(a):
               f"(junk drawers). Try --keep-outliers or a higher --outlier-threshold (e.g. 0.3).")
     print(tinfo[["topic", "count", "share_reassigned_outliers", "keywords"]].head(30).to_string(index=False))
 
+    # ---- LOCAL ONLY: 5 most central raw questions per topic, for you to read and paraphrase
     with open(DATA / "topic_examples_PRIVATE.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f); w.writerow(["topic", "id", "text", "translated"])
         for t in sorted(set(topics)):
@@ -307,6 +331,7 @@ def cmd_run(a):
             for i in idx[np.argsort(-(emb[idx] @ cen))[:5]]:
                 w.writerow([t, df.loc[i, "id"], df.loc[i, "raw"], df.loc[i, "emb_text"]])
 
+    # ---- outputs without text
     keep = ["id", "speciality", "date", "lang", "topic_raw", "topic", "kmeans"]
     df[keep].to_json(DATA / "topics.jsonl", orient="records", lines=True, force_ascii=False, date_format="iso")
     df["month"] = pd.to_datetime(df["date"], errors="coerce", utc=True).dt.strftime("%Y-%m").fillna("unknown")
@@ -318,7 +343,9 @@ def cmd_run(a):
           f"results/topic_aggregate_public.csv (cells < {MIN_CELL} dropped)")
 
 
-def cmd_sample(a): 
+def cmd_sample(a):
+    """Random sample of questions for hand-coding. Topic columns are deliberately NOT included (label blind).
+    Shows the ORIGINAL text (not the translation). Ids match topics.jsonl either way."""
     out = Path(a.out)
     if out.exists() and not a.force:
         raise SystemExit(f"{out} already exists and may contain your labels. Use --force to overwrite.")
@@ -337,7 +364,8 @@ def cmd_sample(a):
           f"Contains raw text: keep it local, never commit it.")
 
 
-def cmd_noise(a): 
+def cmd_noise(a):
+    """Which words are still untranslated in the questions of the noise topics? Prints counts only."""
     df = load(a.title_min_len, not a.no_translate, a.body_words)
     t = pd.read_json(DATA / "topics.jsonl", lines=True)[["id", "topic"]]
     df["id"], t["id"] = df["id"].astype(str), t["id"].astype(str)
@@ -365,12 +393,12 @@ def cmd_validate(a):
                                  normalized_mutual_info_score)
     with open(a.file, encoding="utf-8-sig", errors="replace", newline="") as f:
         gold = {r["id"].strip(): r[a.col].strip() for r in csv.DictReader(f) if (r.get(a.col) or "").strip()}
-    f_in = DATA / "topics_themes.jsonl"   
+    f_in = DATA / "topics_themes.jsonl"          # written by the `themes` command; has a "theme" column
     df = pd.read_json(f_in if f_in.exists() else DATA / "topics.jsonl", lines=True)
-    df["id"] = df["id"].astype(str)      
+    df["id"] = df["id"].astype(str)     # csv ids are strings; jsonl ids may be parsed as ints
     df = df[df["id"].isin(gold)].copy()
     df["gold"] = df["id"].map(gold)
-    if "theme" not in df.columns:      
+    if "theme" not in df.columns:       # `themes` not run yet: derive it from the THEMES mapping
         df["theme"] = df["topic"].map(THEMES).fillna("Unassigned (outlier)")
     print(f"{len(df)} hand-coded questions, {df['gold'].nunique()} codes")
     for name in [c for c in ["theme", "topic", "kmeans"] if c in df.columns]:
@@ -378,6 +406,7 @@ def cmd_validate(a):
         h, c, v = homogeneity_completeness_v_measure(d["gold"], d[name])
         print(f"{name:8s} n={len(d):3d}  NMI {normalized_mutual_info_score(d['gold'], d[name]):.3f}  "
               f"ARI {adjusted_rand_score(d['gold'], d[name]):.3f}  homog {h:.2f}  compl {c:.2f}")
+    # ---- theme-level accuracy: only meaningful if your codes use the THEMES names
     skip = {NOISE, "Unassigned (outlier)"}
     d = df[df["gold"].isin((set(THEMES.values()) - {NOISE})) & ~df["theme"].isin(skip)]
     if len(d):
@@ -385,13 +414,14 @@ def cmd_validate(a):
               f"{(d['gold'] == d['theme']).mean():.2f} on n={len(d)}")
         print(d.assign(same=d["gold"] == d["theme"]).groupby("theme")["same"].agg(["mean", "size"])
               .rename(columns={"mean": "agreement", "size": "n"}).round(2).to_string())
-    is_theme_code = df["gold"].isin((set(THEMES.values()) - {NOISE}))        
-    unresolved = df["theme"].isin(skip)                          
+    # ---- accuracy reported BOTH ways, with exact counts (week-2 feedback, fix 3)
+    is_theme_code = df["gold"].isin((set(THEMES.values()) - {NOISE}))       # your code is one of the 12 themes (not "unclassifiable")
+    unresolved = df["theme"].isin(skip)                          # model put the question in a noise topic or left it unassigned
     match = df["gold"] == df["theme"]
     n_all, n_code = len(df), int(is_theme_code.sum())
     n_res = int((is_theme_code & ~unresolved).sum())
     k_res = int((match & is_theme_code & ~unresolved).sum())
-    k_all = k_res        
+    k_all = k_res        # unresolved questions can never be matches, so the numerator is the same; only the denominator grows
     print("\n--- Theme-level agreement, both ways (exact counts) ---")
     print(f"Hand-coded questions: {n_all}; with one of the 12 theme codes: {n_code}; "
           f"unclassifiable / other code: {n_all - n_code}")
@@ -400,6 +430,7 @@ def cmd_validate(a):
     print(f"(a) Resolved questions only:                       {k_res} of {n_res} = {100 * k_res / max(n_res, 1):.1f}%")
     print(f"(b) Unresolved counted as misses (theme-coded Qs): {k_all} of {n_code} = {100 * k_all / max(n_code, 1):.1f}%")
     print(f"(c) As (b), unclassifiable also counted as misses: {k_all} of {n_all} = {100 * k_all / max(n_all, 1):.1f}%")
+    # ---- are the force-reassigned outliers worse than the rest?
     if "topic_raw" in df.columns:
         r = df[is_theme_code & ~unresolved].copy()
         r["reassigned"] = (r["topic_raw"] == -1) & (r["topic"] != -1)
@@ -417,6 +448,7 @@ def cmd_validate(a):
                 print(f"  Fisher exact p = {fisher_exact(tbl)[1]:.3f}  (small n: read as a rough check, not proof)")
             except Exception as e:
                 print(f"  (Fisher test skipped: {e})")
+    # ---- the noisy topics: do your codes concentrate on one theme?
     g = df[df["topic"].isin(NOISE_TOPICS)]
     if len(g):
         print(f"\nYour codes for noise topics {sorted(NOISE_TOPICS)} (n={len(g)}). "
@@ -427,7 +459,9 @@ def cmd_validate(a):
     print(pd.crosstab(df["gold"], df[key]).to_string())
 
 
+# ------------------------------------------------------------------ descriptives, topic quality, second coder
 def _count_pct(counts):
+    """Counts + percentages to 1 decimal that add up to exactly 100.0 (largest-remainder rounding)."""
     raw = counts.values / counts.values.sum() * 1000
     tenths = np.floor(raw).astype(int)
     tenths[np.argsort(-(raw - tenths))[:1000 - tenths.sum()]] += 1
@@ -435,6 +469,7 @@ def _count_pct(counts):
 
 
 def cmd_describe(a):
+    """Week-2 descriptive statistics: questions by speciality, language and length. Counts only, no text."""
     df = load(a.title_min_len, body_words=a.body_words)
     df["words"] = df["raw"].str.split().str.len()
     print("\nQuestions by speciality:\n" + df["speciality"].value_counts().to_string())
@@ -450,6 +485,7 @@ def cmd_describe(a):
 
 
 def _npmi(words, inv, n_docs):
+    """Mean NPMI over word pairs, using document co-occurrence (Roder et al. 2015 style, no sliding window)."""
     sc = []
     for i in range(len(words)):
         for j in range(i + 1, len(words)):
@@ -465,6 +501,8 @@ def _npmi(words, inv, n_docs):
 
 
 def cmd_metrics(a):
+    """Label-free topic quality: NPMI coherence + topic diversity, BERTopic vs the k-means baseline.
+    Needs data/topics.jsonl and data/topic_info.csv from `run` (use the same --title-min-len / --no-translate)."""
     from sklearn.feature_extraction.text import TfidfVectorizer
     df = load(a.title_min_len, not a.no_translate, a.body_words)
     tj = pd.read_json(DATA / "topics.jsonl", lines=True)
@@ -480,6 +518,7 @@ def cmd_metrics(a):
             inv.setdefault(w, set()).add(i)
     N = len(docs)
 
+    # BERTopic: unigrams taken from the c-TF-IDF keywords (bigrams are split into their words)
     info = pd.read_csv(DATA / "topic_info.csv")
     rows = []
     for _, r in info[info["topic"] != -1].iterrows():
@@ -492,6 +531,7 @@ def cmd_metrics(a):
         rows.append({"method": "BERTopic", "topic": int(r["topic"]), "size": int(r["count"]),
                      "theme": THEMES.get(int(r["topic"]), ""), "words": ", ".join(words), "npmi": _npmi(words, inv, N)})
 
+    # k-means baseline: top words = highest mean TF-IDF in the cluster
     vec = TfidfVectorizer(token_pattern=r"[a-z\u0600-\u06FF]{2,}", stop_words=build_stop(),
                           min_df=5, max_df=0.5, sublinear_tf=True)
     X = vec.fit_transform(docs)
@@ -523,6 +563,7 @@ def cmd_metrics(a):
 
 
 def cmd_second(a):
+    """Sheet for the SECOND coder: a random subset of the questions you already coded, WITHOUT your codes."""
     out = Path(a.out)
     if out.exists() and not a.force:
         raise SystemExit(f"{out} already exists. Use --force to overwrite.")
@@ -539,6 +580,7 @@ def cmd_second(a):
 
 
 def cmd_agree(a):
+    """Inter-coder agreement between your codes and the second coder's."""
     from sklearn.metrics import cohen_kappa_score
     def read(path):
         with open(path, encoding="utf-8-sig", errors="replace", newline="") as f:
@@ -553,12 +595,18 @@ def cmd_agree(a):
     print(pd.Series([f"{p}  ->  {q}" for p, q in zip(x, y) if p != q]).value_counts().head(8).to_string())
 
 
+# ------------------------------------------------------------------ sensitivity test (fix 2, and with/without dictionary, fix 4)
 def _read_gold(path, col):
     with open(path, encoding="utf-8-sig", errors="replace", newline="") as f:
         return {r["id"].strip(): r[col].strip() for r in csv.DictReader(f) if (r.get(col) or "").strip()}
 
 
 def cmd_sensitivity(a):
+    """Re-fit BERTopic for several min cluster sizes (same UMAP/HDBSCAN settings as `run`) and report, per setting:
+    number of topics, outlier share, agreement with your hand labels, and the biggest topic's language mix.
+    Hand-label agreement here is cluster-vs-label (NMI, ARI, homogeneity, completeness, purity) because the
+    theme mapping (THEMES) is only valid for one run. Appends to results/sensitivity.csv.
+    Also answers the dictionary question: run once as-is and once with --no-translate (use --min-sizes 25)."""
     from bertopic import BERTopic
     from bertopic.vectorizers import ClassTfidfTransformer
     from hdbscan import HDBSCAN
@@ -640,120 +688,3 @@ def cmd_dictionary(a):
     print(f"Spelling-variant GROUPS (canonical forms): {len(NORM_GROUPS)}   |   translation entries (RU_EN dict keys): {len(RU_EN)}")
     print("Check these against the numbers in your Methods (35 groups / 90 words). RU_EN also contains English->English "
           "merges (eyes->eye etc.), so the Roman Urdu-only count is lower than len(RU_EN).")
-
-NOISE = "Unclassified (Roman Urdu filler)"
-NOISE_TOPICS = {7, 9}
-THEMES = {
-    0: "Heart and chest",
-    1: "Eye",
-    2: "Dental and mouth", 27: "Dental and mouth",
-    3: "Skin and hair", 15: "Skin and hair",
-    4: "Digestive and anorectal", 25: "Digestive and anorectal", 28: "Digestive and anorectal",
-    5: "Mental health and neurological", 13: "Mental health and neurological",
-    6: "Diabetes, endocrine and nutrition", 14: "Diabetes, endocrine and nutrition", 23: "Diabetes, endocrine and nutrition",
-    8: "Limbs, pain and circulation",
-    10: "Reproductive and sexual health", 19: "Reproductive and sexual health", 20: "Reproductive and sexual health",
-    21: "Urology and kidney", 22: "Urology and kidney", 24: "Urology and kidney",
-    11: "ENT and respiratory infection", 17: "ENT and respiratory infection", 18: "ENT and respiratory infection",
-    12: "Generic (specialist, tests, other)", 16: "Generic (specialist, tests, other)", 26: "Generic (specialist, tests, other)",
-    7: NOISE, 9: NOISE,
-}
-
-
-def cmd_themes(a):
-    df = pd.read_json(DATA / "topics.jsonl", lines=True)
-    df["theme"] = df["topic"].map(THEMES).fillna("Unassigned (outlier)")
-    missing = sorted(set(df["topic"]) - set(THEMES) - {-1})
-    if missing:
-        print(f"WARNING: topics {missing} are not in THEMES (ids from a different run?)")
-    print(df["theme"].value_counts().to_string())
-    print()
-    print(pd.crosstab(df["theme"], df["lang"], normalize="index").round(2).to_string())
-    df.to_json(DATA / "topics_themes.jsonl", orient="records", lines=True, force_ascii=False, date_format="iso")
-    df["month"] = pd.to_datetime(df["date"], errors="coerce", utc=True).dt.strftime("%Y-%m").fillna("unknown")
-    agg = df.groupby(["theme", "speciality", "lang", "month"]).size().reset_index(name="n")
-    agg[agg["n"] >= MIN_CELL].to_csv(RESULTS / "theme_aggregate_public.csv", index=False)
-    print(f"\nSaved data/topics_themes.jsonl and results/theme_aggregate_public.csv (cells < {MIN_CELL} dropped)")
-
-
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    title_help = ("titles with at least this many characters are used alone as the question "
-                  "(body is often filler); shorter titles are joined with the body")
-    tr_help = "do NOT translate Roman Urdu to English before embedding (old behaviour)"
-    body_help = ("if > 0: always use title + the first N words of the body (overrides --title-min-len); "
-                 "0 = original rule (long title alone)")
-
-    p = sub.add_parser("vocab"); p.add_argument("--top", type=int, default=300)
-    p.add_argument("--title-min-len", type=int, default=TITLE_MIN_LEN, help=title_help); p.add_argument("--body-words", type=int, default=0, help=body_help)
-    p.add_argument("--no-translate", action="store_true", help=tr_help)
-    p.set_defaults(fn=cmd_vocab)
-
-    p = sub.add_parser("run")
-    p.add_argument("--model", default="paraphrase-multilingual-MiniLM-L12-v2")
-    p.add_argument("--prefix", default="", help='use "query: " for multilingual-e5 models')
-    p.add_argument("--min-topic-size", type=int, default=20)
-    p.add_argument("--nr-topics", type=int, default=None, help="merge down to this many topics")
-    p.add_argument("--diversity", type=float, default=0.4, help="MMR diversity 0-1")
-    p.add_argument("--outlier-threshold", type=float, default=0.0)
-    p.add_argument("--keep-outliers", action="store_true")
-    p.add_argument("--title-min-len", type=int, default=TITLE_MIN_LEN, help=title_help); p.add_argument("--body-words", type=int, default=0, help=body_help)
-    p.add_argument("--no-translate", action="store_true", help=tr_help)
-    p.set_defaults(fn=cmd_run)
-
-    p = sub.add_parser("sample")
-    p.add_argument("--n", type=int, default=200, help="how many questions to label")
-    p.add_argument("--out", default=str(DATA / "coding_labels_PRIVATE.csv"))
-    p.add_argument("--force", action="store_true", help="overwrite an existing sheet (destroys your labels!)")
-    p.add_argument("--title-min-len", type=int, default=TITLE_MIN_LEN, help=title_help); p.add_argument("--body-words", type=int, default=0, help=body_help)
-    p.add_argument("--exclude", default=None, help="CSV with an id column; those questions are not sampled again")
-    p.add_argument("--seed", type=int, default=SEED)
-    p.set_defaults(fn=cmd_sample)
-
-    p = sub.add_parser("noise"); p.add_argument("--top", type=int, default=150)
-    p.add_argument("--title-min-len", type=int, default=TITLE_MIN_LEN, help=title_help); p.add_argument("--body-words", type=int, default=0, help=body_help)
-    p.add_argument("--no-translate", action="store_true", help=tr_help)
-    p.set_defaults(fn=cmd_noise)
-
-    p = sub.add_parser("describe"); p.add_argument("--title-min-len", type=int, default=TITLE_MIN_LEN, help=title_help); p.add_argument("--body-words", type=int, default=0, help=body_help)
-    p.set_defaults(fn=cmd_describe)
-
-    p = sub.add_parser("metrics"); p.add_argument("--top", type=int, default=10, help="top words per topic")
-    p.add_argument("--title-min-len", type=int, default=TITLE_MIN_LEN, help=title_help); p.add_argument("--body-words", type=int, default=0, help=body_help)
-    p.add_argument("--no-translate", action="store_true", help=tr_help)
-    p.set_defaults(fn=cmd_metrics)
-
-    p = sub.add_parser("second"); p.add_argument("--file", required=True, help="your coded sheet")
-    p.add_argument("--n", type=int, default=50); p.add_argument("--seed", type=int, default=SEED)
-    p.add_argument("--col", default="code"); p.add_argument("--force", action="store_true")
-    p.add_argument("--out", default=str(DATA / "second_coder_PRIVATE.csv"))
-    p.set_defaults(fn=cmd_second)
-
-    p = sub.add_parser("agree"); p.add_argument("--file", required=True, help="your coded sheet")
-    p.add_argument("--file2", required=True, help="second coder's sheet"); p.add_argument("--col", default="code")
-    p.set_defaults(fn=cmd_agree)
-
-    p = sub.add_parser("sensitivity"); p.add_argument("--file", required=True, help="your coded sheet (id, text, code)")
-    p.add_argument("--col", default="code")
-    p.add_argument("--min-sizes", type=int, nargs="+", default=[15, 25, 40], help="min cluster sizes to try")
-    p.add_argument("--model", default="paraphrase-multilingual-MiniLM-L12-v2")
-    p.add_argument("--prefix", default="")
-    p.add_argument("--nr-topics", type=int, default=None, help="leave empty so the number of topics reflects the setting")
-    p.add_argument("--outlier-threshold", type=float, default=0.3, help="0.3 = value reported in the methods")
-    p.add_argument("--keep-outliers", action="store_true")
-    p.add_argument("--show-topics", action="store_true", help="print top words of each topic, to judge whether weak topics split")
-    p.add_argument("--title-min-len", type=int, default=TITLE_MIN_LEN, help=title_help)
-    p.add_argument("--body-words", type=int, default=0, help=body_help)
-    p.add_argument("--no-translate", action="store_true", help=tr_help)
-    p.set_defaults(fn=cmd_sensitivity)
-
-    p = sub.add_parser("dictionary"); p.set_defaults(fn=cmd_dictionary)
-
-    p = sub.add_parser("themes"); p.set_defaults(fn=cmd_themes)
-
-    p = sub.add_parser("validate"); p.add_argument("--file", required=True)
-    p.add_argument("--col", default="code", help="column with your coding-scheme label")
-    p.set_defaults(fn=cmd_validate)
-
-    a = ap.parse_args(); a.fn(a)
