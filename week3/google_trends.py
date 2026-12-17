@@ -1,3 +1,4 @@
+# pip install pytrends pandas
 import time, random, datetime as dt
 from pathlib import Path
 import pandas as pd
@@ -10,6 +11,7 @@ def nth_weekday(year, month, weekday, n):
     d += dt.timedelta(days=(weekday - d.weekday()) % 7)
     return d + dt.timedelta(weeks=n - 1)
 
+# name: (search term, function(year) -> date)
 DAYS = {
     "cancer":       ("cancer",         lambda y: dt.date(y, 2, 4)),
     "kidney":       ("kidney disease", lambda y: nth_weekday(y, 3, 3, 2)),  # 2nd Thu Mar
@@ -30,6 +32,7 @@ DAYS = {
 YEARS = range(2022, 2027)
 
 def load_csv(path):
+    # works for both our cached files and manual Trends downloads
     df = pd.read_csv(path, skiprows=lambda i: i in (0, 1) and "Category" in open(path).readline())
     df.columns = ["date", "value"] + list(df.columns[2:])
     df["date"] = pd.to_datetime(df["date"])
@@ -57,18 +60,22 @@ def fetch(name, term, tries=4):
     return None
 
 def lifts(df, date_fn):
-    df = df.sort_values("date").reset_index(drop=True)
+    # drop the final, incomplete week
+    df = df.sort_values("date").iloc[:-1].reset_index(drop=True)
     base = df["value"].shift(2).rolling(4).mean()
-    df["lift"] = df["value"] / base.where(base >= 5)    
+    df["lift"] = df["value"] / base.where(base >= 5)
     out = []
     for y in YEARS:
         d = pd.Timestamp(date_fn(y))
-        wk = df[(df["date"] <= d) & (df["date"] > d - pd.Timedelta(days=7))]
-        if wk.empty or pd.isna(wk["lift"].iloc[0]):
-            out.append((y, None, None)); continue
-        l = wk["lift"].iloc[0]
+        idx = df.index[(df["date"] <= d) & (df["date"] > d - pd.Timedelta(days=7))]
+        if len(idx) == 0 or pd.isna(df.loc[idx[0], "lift"]):
+            out.append((y, None, None, None)); continue
+        i = idx[0]
+        l = df.loc[i, "lift"]
         pct = (df["lift"].dropna() < l).mean() * 100
-        out.append((y, round(l, 2), round(pct)))
+        prev = df.loc[i - 1, "lift"] if i > 0 else None
+        out.append((y, round(l, 2), round(pct),
+                    None if prev is None or pd.isna(prev) else round(prev, 2)))
     return out
 
 rows = []
@@ -76,15 +83,19 @@ for name, (term, fn) in DAYS.items():
     df = fetch(name, term)
     if df is None:
         continue
-    for y, l, pct in lifts(df, fn):
-        rows.append({"day": name, "year": y, "lift": l, "percentile": pct})
+    for y, l, pct, prev in lifts(df, fn):
+        rows.append({"day": name, "year": y, "lift": l,
+                     "percentile": pct, "lift_week_before": prev})
 
 res = pd.DataFrame(rows)
 summary = res.groupby("day").agg(
     mean_lift=("lift", "mean"),
+    median_lift=("lift", "median"),
     years_above_1_2=("lift", lambda s: (s > 1.2).sum()),
+    years_pct_90=("percentile", lambda s: (s >= 90).sum()),
     mean_percentile=("percentile", "mean"),
     years_with_data=("lift", "count"),
+    lift_week_before=("lift_week_before", "mean"),
 ).round(2).sort_values("mean_lift", ascending=False)
 
 res.to_csv("lift_by_year.csv", index=False)
